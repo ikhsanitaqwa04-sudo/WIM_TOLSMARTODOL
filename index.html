@@ -428,7 +428,7 @@ footer{color:#8191a4!important}
         <button onclick="setFilter('Indikasi ODOL')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">ODOL</button>
         <button onclick="setFilter('MISCLASS')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600/30 text-amber-200 border border-amber-500/40 hover:bg-amber-600/40">Uji Salah Klasifikasi (5)</button>
       </div>
-      <div class="extra-controls"><input id="vehicleSearch" placeholder="Cari ID atau jenis kendaraan..." /><button onclick="exportCSV()">Unduh CSV 30 Kendaraan</button></div><div class="text-xs text-slate-400">
+      <div class="extra-controls"><input id="vehicleSearch" placeholder="Cari ID atau jenis kendaraan..." /><button onclick="exportCSV()">Unduh CSV 30 Kendaraan</button><button onclick="exportVerificationCSV()">Unduh CSV Riwayat Verifikasi</button></div><div class="text-xs text-slate-400">
         Aturan: Overload jika <span class="text-slate-200 font-semibold">Berat WIM &gt; JBI</span> • Over Dimension jika <span class="text-slate-200 font-semibold">P/L/T &gt; Batas Acuan</span>
       </div>
     </section>
@@ -537,7 +537,37 @@ footer{color:#8191a4!important}
     let currentFilter = 'ALL';
     let searchTerm = '';
     document.addEventListener('input', e => { if(e.target.id==='vehicleSearch'){searchTerm=e.target.value.toLowerCase();renderTable();} });
-    function exportCSV(){const headers=Object.keys(vehicles[0]);const rows=vehicles.map(v=>headers.map(h=>'"'+String(v[h]??'').replaceAll('"','""')+'"').join(','));const csv='\\ufeff'+[headers.join(','),...rows].join('\\r\\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='dataset-tolsmart-odol-30-kendaraan.csv';a.click();URL.revokeObjectURL(a.href);}
+    function csvEscape(value){return '"'+String(value??'').replace(/"/g,'""')+'"';}
+    function downloadCSV(filename,headers,rows){
+      const csv='\uFEFF'+[headers.map(csvEscape).join(','),...rows.map(row=>headers.map(h=>csvEscape(row[h])).join(','))].join('\r\n');
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download=filename;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+    function exportCSV(){
+      const headers=Object.keys(vehicles[0]||{});
+      if(!headers.length){alert('Data kendaraan belum tersedia untuk diekspor.');return;}
+      downloadCSV('dataset-tolsmart-odol-30-kendaraan.csv',headers,vehicles);
+    }
+    async function exportVerificationCSV(){
+      const headers=['created_at','vehicle_id','officer_name','officer_role','decision','corrected_indicator','reason','notes','source_label'];
+      const button=event?.currentTarget;
+      if(button){button.disabled=true;button.textContent='Menyiapkan CSV...';}
+      try{
+        const {data,error}=await supabaseClient.from('verification_logs')
+          .select(headers.join(',')).order('created_at',{ascending:false}).limit(1000);
+        if(error)throw error;
+        if(!Array.isArray(data)||!data.length){alert('Belum ada riwayat verifikasi yang dapat diekspor.');return;}
+        downloadCSV('riwayat-verifikasi-tolsmart-odol.csv',headers,data);
+      }catch(error){
+        console.error('Gagal mengekspor riwayat verifikasi:',error);
+        alert('Riwayat verifikasi gagal diekspor: '+(error.message||'Kesalahan tidak diketahui'));
+      }finally{
+        if(button){button.disabled=false;button.textContent='Unduh CSV Riwayat Verifikasi';}
+      }
+    }
 
     function renderSummary() {
       const total = vehicles.length;
