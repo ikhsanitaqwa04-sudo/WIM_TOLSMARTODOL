@@ -958,12 +958,14 @@ footer{color:#8191a4!important}
       const {data,error}=await supabaseClient.from('verification_logs').select('vehicle_id,officer_name,decision,corrected_indicator,reason,created_at').order('created_at',{ascending:false}).limit(100);
       if(error){body.innerHTML='<tr><td colspan="5" class="p-3 text-rose-600">Riwayat belum dapat dimuat.</td></tr>';console.error(error);return;}
       const logs=Array.isArray(data)?data:[];
+      // Setiap log dihitung tepat satu kali berdasarkan keputusan utama petugas.
+      // Kolom corrected_indicator hanya menjadi keterangan koreksi, bukan kategori tambahan.
       const countDecision=(pattern)=>logs.filter(x=>pattern.test(String(x.decision||''))).length;
       document.getElementById('verifyStatTotal').textContent=logs.length;
-      document.getElementById('verifyStatClear').textContent=countDecision(/Sesuai|Tidak Terindikasi/i);
-      document.getElementById('verifyStatConfirmed').textContent=countDecision(/Indikasi Dikonfirmasi/i);
-      document.getElementById('verifyStatFollowup').textContent=countDecision(/Pemeriksaan Lanjutan/i);
-      document.getElementById('verifyStatCorrected').textContent=logs.filter(x=>/Indikasi Dikoreksi/i.test(String(x.decision||''))||!!x.corrected_indicator).length;
+      document.getElementById('verifyStatClear').textContent=countDecision(/^Sesuai\s*\/\s*Tidak Terindikasi$/i);
+      document.getElementById('verifyStatConfirmed').textContent=countDecision(/^Indikasi Dikonfirmasi$/i);
+      document.getElementById('verifyStatFollowup').textContent=countDecision(/^Perlu Pemeriksaan Lanjutan$/i);
+      document.getElementById('verifyStatCorrected').textContent=countDecision(/^Indikasi Dikoreksi$/i);
       body.innerHTML=logs.length?logs.map(x=>'<tr class="border-b border-slate-200"><td class="p-2 whitespace-nowrap">'+new Date(x.created_at).toLocaleString('id-ID')+'</td><td class="p-2">'+escapeHtml(x.vehicle_id)+'</td><td class="p-2">'+escapeHtml(x.officer_name)+'</td><td class="p-2">'+escapeHtml(x.decision)+'</td><td class="p-2">'+escapeHtml(x.reason)+'</td></tr>').join(''):'<tr><td colspan="5" class="p-3 text-slate-500">Belum ada verifikasi tersimpan.</td></tr>';
     }
     function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
