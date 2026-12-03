@@ -1105,7 +1105,7 @@ footer{color:#8191a4!important}
       body.innerHTML=rows.length?rows.map(x=>{
         const archived=!!x.archived_at;
         const action=archived
-          ?'<button type="button" data-restore-id="'+escapeHtml(x.id)+'" class="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">Pulihkan</button>'
+          ?'<div class="flex flex-wrap gap-2"><button type="button" data-restore-id="'+escapeHtml(x.id)+'" class="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">Pulihkan</button><button type="button" data-delete-id="'+escapeHtml(x.id)+'" data-vehicle-id="'+escapeHtml(x.vehicle_id)+'" class="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 font-semibold text-rose-800">Hapus Permanen</button></div>'
           :'<button type="button" data-archive-id="'+escapeHtml(x.id)+'" class="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 font-semibold text-rose-800">Arsipkan</button>';
         return '<tr class="border-b border-slate-200"><td class="p-2 whitespace-nowrap">'+new Date(x.created_at).toLocaleString('id-ID')+'</td><td class="p-2">'+escapeHtml(x.vehicle_id)+'</td><td class="p-2">'+escapeHtml(x.officer_name)+'</td><td class="p-2">'+escapeHtml(x.decision)+'</td><td class="p-2">'+(archived?'<span class="text-amber-700 font-semibold">Diarsipkan</span>':'Aktif')+'</td><td class="p-2 min-w-[220px]">'+escapeHtml(x.reason)+(archived?'<div class="mt-1 text-amber-700">Alasan arsip: '+escapeHtml(x.archive_reason||'-')+'</div>':'')+'</td><td class="p-2">'+action+'</td></tr>';
       }).join(''):'<tr><td colspan="7" class="p-3 text-slate-500">Tidak ada catatan pada filter ini.</td></tr>';
@@ -1113,8 +1113,10 @@ footer{color:#8191a4!important}
     document.getElementById('adminLogBody').addEventListener('click',async event=>{
       const archiveButton=event.target.closest('button[data-archive-id]');
       const restoreButton=event.target.closest('button[data-restore-id]');
+      const deleteButton=event.target.closest('button[data-delete-id]');
       if(archiveButton)await archiveVerificationLog(archiveButton.dataset.archiveId);
       if(restoreButton)await restoreVerificationLog(restoreButton.dataset.restoreId);
+      if(deleteButton)await permanentlyDeleteVerificationLog(deleteButton.dataset.deleteId,deleteButton.dataset.vehicleId);
     });
     document.getElementById('adminLogSearch').addEventListener('input',loadAdminLogs);
     document.getElementById('adminLogFilter').addEventListener('change',loadAdminLogs);
@@ -1140,6 +1142,18 @@ footer{color:#8191a4!important}
       if(error){alert('Gagal memulihkan catatan: '+error.message);return;}
       if(!data||!data.length){alert('Catatan tidak ditemukan atau sudah aktif.');return;}
       await loadAdminLogs();await loadVerificationLogs();
+    }
+
+    async function permanentlyDeleteVerificationLog(id,vehicleId){
+      if(!activeAdminUser)return;
+      const confirmation=window.prompt('HAPUS PERMANEN catatan '+vehicleId+'? Tindakan ini tidak dapat dibatalkan. Ketik HAPUS untuk melanjutkan:');
+      if(confirmation!=='HAPUS')return;
+      const {data,error}=await supabaseClient.from('verification_logs')
+        .delete().eq('id',id).not('archived_at','is',null).select('id');
+      if(error){alert('Gagal menghapus permanen: '+error.message);return;}
+      if(!data||!data.length){alert('Catatan tidak ditemukan, belum diarsipkan, atau hak admin tidak tersedia.');return;}
+      await loadAdminLogs();await loadVerificationLogs();
+      alert('Catatan '+vehicleId+' berhasil dihapus permanen.');
     }
 
     function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
