@@ -519,6 +519,37 @@ footer{color:#8191a4!important}
    </div>
    <h3 class="text-sm font-bold text-slate-700 mb-2">Riwayat verifikasi tersimpan</h3>
    <table class="w-full text-xs text-slate-700"><thead><tr class="bg-slate-100"><th class="p-2 text-left">Waktu</th><th class="p-2 text-left">ID</th><th class="p-2 text-left">Petugas (isian)</th><th class="p-2 text-left">Keputusan</th><th class="p-2 text-left">Alasan</th></tr></thead><tbody id="verificationLogBody"><tr><td colspan="5" class="p-3 text-slate-500">Memuat riwayat...</td></tr></tbody></table>
+   <div class="mt-6 border-t border-slate-200 pt-5">
+    <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+     <div><h3 class="text-sm font-bold text-slate-800">Kelola Riwayat Verifikasi (Admin)</h3><p class="text-xs text-slate-500 mt-1">Arsipkan catatan yang salah atau duplikat. Data tidak dihapus permanen dan dapat dipulihkan oleh admin.</p></div>
+     <span class="text-xs rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-800">Akses admin</span>
+    </div>
+    <form id="adminLoginForm" class="grid md:grid-cols-3 gap-2 items-end">
+     <label class="text-xs text-slate-600">Email admin<input id="adminEmail" type="email" required autocomplete="username" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-slate-800" placeholder="Email akun admin"/></label>
+     <label class="text-xs text-slate-600">Kata sandi<input id="adminPassword" type="password" required autocomplete="current-password" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-slate-800" placeholder="Kata sandi admin"/></label>
+     <button id="adminLoginButton" type="submit" class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-bold text-white">Masuk sebagai Admin</button>
+     <p id="adminAuthMessage" class="md:col-span-3 text-xs text-slate-500" role="status">Masuk menggunakan akun admin yang telah disetujui.</p>
+    </form>
+    <div id="adminSessionPanel" class="hidden mt-4">
+     <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 mb-3">
+      <p id="adminSessionLabel" class="text-xs font-semibold text-emerald-800">Admin aktif</p>
+      <button type="button" onclick="adminSignOut()" class="rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-emerald-800">Keluar</button>
+     </div>
+     <div class="flex flex-wrap gap-2 mb-3">
+      <input id="adminLogSearch" type="search" class="min-w-[190px] flex-1 rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-800" placeholder="Cari ID kendaraan, petugas, atau alasan..."/>
+      <select id="adminLogFilter" class="rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-800"><option value="all">Semua catatan</option><option value="active">Aktif</option><option value="archived">Diarsipkan</option></select>
+      <button type="button" onclick="loadAdminLogs()" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white">Muat ulang</button>
+     </div>
+     <p id="adminLogMessage" class="text-xs text-slate-500 mb-2" role="status"></p>
+     <div class="overflow-x-auto rounded-lg border border-slate-200">
+      <table class="w-full text-xs text-slate-700">
+       <thead><tr class="bg-slate-100"><th class="p-2 text-left">Waktu</th><th class="p-2 text-left">ID</th><th class="p-2 text-left">Petugas</th><th class="p-2 text-left">Keputusan</th><th class="p-2 text-left">Status</th><th class="p-2 text-left">Alasan / Arsip</th><th class="p-2 text-left">Tindakan</th></tr></thead>
+       <tbody id="adminLogBody"><tr><td colspan="7" class="p-3 text-slate-500">Masuk sebagai admin untuk melihat pengelolaan riwayat.</td></tr></tbody>
+      </table>
+     </div>
+     <p class="text-xs text-slate-500 mt-2">Pengarsipan hanya menyembunyikan catatan dari riwayat publik dan rekap aktif. Catatan tetap tersimpan di database dan dapat dipulihkan.</p>
+    </div>
+   </div>
   </div>
  </article>
 
@@ -556,7 +587,7 @@ footer{color:#8191a4!important}
       if(button){button.disabled=true;button.textContent='Menyiapkan CSV...';}
       try{
         const {data,error}=await supabaseClient.from('verification_logs')
-          .select(headers.join(',')).order('created_at',{ascending:false}).limit(1000);
+          .select(headers.join(',')).is('archived_at',null).order('created_at',{ascending:false}).limit(1000);
         if(error)throw error;
         if(!Array.isArray(data)||!data.length){alert('Belum ada riwayat verifikasi yang dapat diekspor.');return;}
         downloadCSV('riwayat-verifikasi-tolsmart-odol.csv',headers,data);
@@ -984,7 +1015,7 @@ footer{color:#8191a4!important}
     }
     async function loadVerificationLogs(){
       const body=document.getElementById('verificationLogBody');
-      const {data,error}=await supabaseClient.from('verification_logs').select('vehicle_id,officer_name,decision,corrected_indicator,reason,created_at').order('created_at',{ascending:false}).limit(100);
+      const {data,error}=await supabaseClient.from('verification_logs').select('vehicle_id,officer_name,decision,corrected_indicator,reason,created_at').is('archived_at',null).order('created_at',{ascending:false}).limit(100);
       if(error){body.innerHTML='<tr><td colspan="5" class="p-3 text-rose-600">Riwayat belum dapat dimuat.</td></tr>';console.error(error);return;}
       const logs=Array.isArray(data)?data:[];
       // Setiap log dihitung tepat satu kali berdasarkan keputusan utama petugas.
@@ -997,6 +1028,120 @@ footer{color:#8191a4!important}
       document.getElementById('verifyStatCorrected').textContent=countDecision(/^Indikasi Dikoreksi$/i);
       body.innerHTML=logs.length?logs.map(x=>'<tr class="border-b border-slate-200"><td class="p-2 whitespace-nowrap">'+new Date(x.created_at).toLocaleString('id-ID')+'</td><td class="p-2">'+escapeHtml(x.vehicle_id)+'</td><td class="p-2">'+escapeHtml(x.officer_name)+'</td><td class="p-2">'+escapeHtml(x.decision)+'</td><td class="p-2">'+escapeHtml(x.reason)+'</td></tr>').join(''):'<tr><td colspan="5" class="p-3 text-slate-500">Belum ada verifikasi tersimpan.</td></tr>';
     }
+
+    let activeAdminUser = null;
+    function setAdminPanelState(isAdmin){
+      document.getElementById('adminSessionPanel').classList.toggle('hidden',!isAdmin);
+      document.getElementById('adminLoginForm').classList.toggle('hidden',isAdmin);
+    }
+    async function verifyAdminSession(){
+      const {data:{session}}=await supabaseClient.auth.getSession();
+      if(!session){setAdminPanelState(false);return;}
+      const {data:profile,error}=await supabaseClient.from('profiles').select('role,approval_status,full_name').eq('id',session.user.id).maybeSingle();
+      if(error||!profile||profile.role!=='admin'||profile.approval_status!=='approved'){
+        await supabaseClient.auth.signOut();
+        activeAdminUser=null;setAdminPanelState(false);
+        document.getElementById('adminAuthMessage').textContent='Akun tidak memiliki hak admin yang disetujui.';
+        return;
+      }
+      activeAdminUser=session.user;
+      setAdminPanelState(true);
+      document.getElementById('adminSessionLabel').textContent='Admin aktif: '+(profile.full_name||session.user.email||'Admin');
+      document.getElementById('adminAuthMessage').textContent='Sesi admin terverifikasi.';
+      await loadAdminLogs();
+    }
+    document.getElementById('adminLoginForm').addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=document.getElementById('adminLoginButton');
+      const msg=document.getElementById('adminAuthMessage');
+      button.disabled=true;button.textContent='Memeriksa akun...';msg.textContent='Memeriksa autentikasi dan peran admin...';
+      try{
+        const email=document.getElementById('adminEmail').value.trim();
+        const password=document.getElementById('adminPassword').value;
+        const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+        if(error)throw error;
+        const {data:profile,error:profileError}=await supabaseClient.from('profiles').select('role,approval_status,full_name').eq('id',data.user.id).maybeSingle();
+        if(profileError)throw profileError;
+        if(!profile||profile.role!=='admin'||profile.approval_status!=='approved'){
+          await supabaseClient.auth.signOut();
+          throw new Error('Akun berhasil masuk, tetapi belum memiliki peran admin yang disetujui.');
+        }
+        activeAdminUser=data.user;
+        setAdminPanelState(true);
+        document.getElementById('adminSessionLabel').textContent='Admin aktif: '+(profile.full_name||data.user.email||'Admin');
+        msg.textContent='Login admin berhasil.';
+        document.getElementById('adminPassword').value='';
+        await loadAdminLogs();
+      }catch(error){
+        msg.textContent='Login admin gagal: '+(error.message||'Periksa email, kata sandi, dan status akun.');
+      }finally{
+        button.disabled=false;button.textContent='Masuk sebagai Admin';
+      }
+    });
+    async function adminSignOut(){
+      await supabaseClient.auth.signOut();
+      activeAdminUser=null;setAdminPanelState(false);
+      document.getElementById('adminAuthMessage').textContent='Anda telah keluar dari sesi admin.';
+      document.getElementById('adminLogBody').innerHTML='<tr><td colspan="7" class="p-3 text-slate-500">Masuk sebagai admin untuk melihat pengelolaan riwayat.</td></tr>';
+    }
+    async function loadAdminLogs(){
+      if(!activeAdminUser)return;
+      const body=document.getElementById('adminLogBody');
+      const msg=document.getElementById('adminLogMessage');
+      msg.textContent='Memuat seluruh riwayat...';
+      const {data,error}=await supabaseClient.from('verification_logs')
+        .select('id,created_at,vehicle_id,officer_name,decision,reason,archived_at,archive_reason')
+        .order('created_at',{ascending:false}).limit(250);
+      if(error){msg.textContent='Gagal memuat data: '+error.message;return;}
+      const filter=document.getElementById('adminLogFilter').value;
+      const term=document.getElementById('adminLogSearch').value.trim().toLowerCase();
+      const rows=(data||[]).filter(x=>{
+        const isArchived=!!x.archived_at;
+        const matchesFilter=filter==='all'||(filter==='archived'?isArchived:!isArchived);
+        const haystack=[x.vehicle_id,x.officer_name,x.decision,x.reason,x.archive_reason].join(' ').toLowerCase();
+        return matchesFilter&&(!term||haystack.includes(term));
+      });
+      msg.textContent='Menampilkan '+rows.length+' dari '+(data||[]).length+' catatan terbaru (maksimal 250).';
+      body.innerHTML=rows.length?rows.map(x=>{
+        const archived=!!x.archived_at;
+        const action=archived
+          ?'<button type="button" data-restore-id="'+escapeHtml(x.id)+'" class="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">Pulihkan</button>'
+          :'<button type="button" data-archive-id="'+escapeHtml(x.id)+'" class="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 font-semibold text-rose-800">Arsipkan</button>';
+        return '<tr class="border-b border-slate-200"><td class="p-2 whitespace-nowrap">'+new Date(x.created_at).toLocaleString('id-ID')+'</td><td class="p-2">'+escapeHtml(x.vehicle_id)+'</td><td class="p-2">'+escapeHtml(x.officer_name)+'</td><td class="p-2">'+escapeHtml(x.decision)+'</td><td class="p-2">'+(archived?'<span class="text-amber-700 font-semibold">Diarsipkan</span>':'Aktif')+'</td><td class="p-2 min-w-[220px]">'+escapeHtml(x.reason)+(archived?'<div class="mt-1 text-amber-700">Alasan arsip: '+escapeHtml(x.archive_reason||'-')+'</div>':'')+'</td><td class="p-2">'+action+'</td></tr>';
+      }).join(''):'<tr><td colspan="7" class="p-3 text-slate-500">Tidak ada catatan pada filter ini.</td></tr>';
+    }
+    document.getElementById('adminLogBody').addEventListener('click',async event=>{
+      const archiveButton=event.target.closest('button[data-archive-id]');
+      const restoreButton=event.target.closest('button[data-restore-id]');
+      if(archiveButton)await archiveVerificationLog(archiveButton.dataset.archiveId);
+      if(restoreButton)await restoreVerificationLog(restoreButton.dataset.restoreId);
+    });
+    document.getElementById('adminLogSearch').addEventListener('input',loadAdminLogs);
+    document.getElementById('adminLogFilter').addEventListener('change',loadAdminLogs);
+    async function archiveVerificationLog(id){
+      if(!activeAdminUser)return;
+      const reason=window.prompt('Tuliskan alasan pengarsipan (misalnya: catatan uji duplikat atau salah input):');
+      if(reason===null)return;
+      if(reason.trim().length<5){alert('Alasan pengarsipan minimal 5 karakter.');return;}
+      if(!window.confirm('Arsipkan catatan ini? Catatan tidak dihapus permanen dan dapat dipulihkan.'))return;
+      const {data,error}=await supabaseClient.from('verification_logs').update({
+        archived_at:new Date().toISOString(),archived_by:activeAdminUser.id,archive_reason:reason.trim(),restored_at:null,restored_by:null
+      }).eq('id',id).is('archived_at',null).select('id');
+      if(error){alert('Gagal mengarsipkan catatan: '+error.message);return;}
+      if(!data||!data.length){alert('Catatan tidak ditemukan atau sudah diarsipkan.');return;}
+      await loadAdminLogs();await loadVerificationLogs();
+    }
+    async function restoreVerificationLog(id){
+      if(!activeAdminUser)return;
+      if(!window.confirm('Pulihkan catatan ini ke riwayat aktif?'))return;
+      const {data,error}=await supabaseClient.from('verification_logs').update({
+        archived_at:null,archived_by:null,archive_reason:null,restored_at:new Date().toISOString(),restored_by:activeAdminUser.id
+      }).eq('id',id).not('archived_at','is',null).select('id');
+      if(error){alert('Gagal memulihkan catatan: '+error.message);return;}
+      if(!data||!data.length){alert('Catatan tidak ditemukan atau sudah aktif.');return;}
+      await loadAdminLogs();await loadVerificationLogs();
+    }
+
     function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
     document.getElementById('verificationForm').addEventListener('submit',async event=>{
       event.preventDefault();
@@ -1025,6 +1170,7 @@ footer{color:#8191a4!important}
     updateCameraCounters();
     loadVehiclesFromSupabase();
     loadVerificationLogs();
+    verifyAdminSession();
     document.getElementById('stateSide').textContent='SIMULASI SAMPING';
     document.getElementById('statusSide').textContent='Animasi tampak samping aktif sebagai pengganti rekaman kamera kedua. Unggah video asli atau hubungkan stream resmi untuk menggantinya.';
     document.getElementById('dotSide').classList.add('on');
