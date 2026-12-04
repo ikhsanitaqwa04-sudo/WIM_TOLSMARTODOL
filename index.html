@@ -530,6 +530,30 @@ footer{color:#8191a4!important}
      <button id="adminLoginButton" type="submit" class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-bold text-white">Masuk sebagai Admin</button>
      <p id="adminAuthMessage" class="md:col-span-3 text-xs text-slate-500" role="status">Masuk menggunakan akun admin yang telah disetujui.</p>
     </form>
+    <div class="mt-4 grid md:grid-cols-2 gap-3">
+     <form id="userLoginForm" class="rounded-lg border border-slate-200 p-3 space-y-2">
+      <h4 class="text-sm font-bold text-slate-800">Login Pengguna</h4>
+      <input id="userLoginEmail" type="email" required autocomplete="username" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Email akun"/>
+      <input id="userLoginPassword" type="password" required autocomplete="current-password" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Kata sandi"/>
+      <button id="userLoginButton" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white" type="submit">Masuk sebagai Pengguna</button>
+      <p id="userLoginMessage" class="text-xs text-slate-500" role="status"></p>
+     </form>
+     <form id="signupForm" class="rounded-lg border border-slate-200 p-3 space-y-2">
+      <h4 class="text-sm font-bold text-slate-800">Daftar Akun Baru</h4>
+      <input id="signupName" type="text" required maxlength="100" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Nama lengkap"/>
+      <input id="signupEmail" type="email" required autocomplete="email" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Alamat email"/>
+      <input id="signupPassword" type="password" required minlength="8" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Kata sandi (minimal 8 karakter)"/>
+      <input id="signupPasswordConfirm" type="password" required minlength="8" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Ulangi kata sandi"/>
+      <button id="signupButton" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white" type="submit">Buat Akun</button>
+      <p id="signupMessage" class="text-xs text-slate-500" role="status">Akun baru akan menunggu konfirmasi email dan persetujuan admin.</p>
+     </form>
+    </div>
+    <div id="userSessionPanel" class="hidden mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
+     <div class="flex flex-wrap items-center justify-between gap-2">
+      <p id="userSessionLabel" class="text-xs font-semibold text-blue-800">Pengguna aktif</p>
+      <button type="button" onclick="userSignOut()" class="rounded-lg border border-blue-300 bg-white px-3 py-2 text-xs font-bold text-blue-800">Keluar</button>
+     </div>
+    </div>
     <div id="adminSessionPanel" class="hidden mt-4">
      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 mb-3">
       <p id="adminSessionLabel" class="text-xs font-semibold text-emerald-800">Admin aktif</p>
@@ -548,6 +572,11 @@ footer{color:#8191a4!important}
       </table>
      </div>
      <p class="text-xs text-slate-500 mt-2">Pengarsipan hanya menyembunyikan catatan dari riwayat publik dan rekap aktif. Catatan tetap tersimpan di database dan dapat dipulihkan.</p>
+     <div class="mt-6 border-t border-slate-200 pt-4">
+      <div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-bold text-slate-800">Kelola Pendaftaran Akun</h3><button type="button" onclick="loadAdminProfiles()" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white">Muat akun</button></div>
+      <p id="profileAdminMessage" class="text-xs text-slate-500 mb-2">Akun baru akan muncul di sini setelah mendaftar.</p>
+      <div class="overflow-x-auto rounded-lg border border-slate-200"><table class="w-full text-xs text-slate-700"><thead><tr class="bg-slate-100"><th class="p-2 text-left">Nama / Email</th><th class="p-2 text-left">Role</th><th class="p-2 text-left">Status</th><th class="p-2 text-left">Tindakan</th></tr></thead><tbody id="adminProfileBody"><tr><td colspan="4" class="p-3 text-slate-500">Memuat akun...</td></tr></tbody></table></div>
+     </div>
     </div>
    </div>
   </div>
@@ -1030,25 +1059,34 @@ footer{color:#8191a4!important}
     }
 
     let activeAdminUser = null;
+    let activeUser = null;
     function setAdminPanelState(isAdmin){
       document.getElementById('adminSessionPanel').classList.toggle('hidden',!isAdmin);
       document.getElementById('adminLoginForm').classList.toggle('hidden',isAdmin);
     }
+    function setUserPanelState(isUser){
+      document.getElementById('userSessionPanel').classList.toggle('hidden',!isUser);
+      document.getElementById('userLoginForm').classList.toggle('hidden',isUser);
+    }
     async function verifyAdminSession(){
       const {data:{session}}=await supabaseClient.auth.getSession();
-      if(!session){setAdminPanelState(false);return;}
+      if(!session){setAdminPanelState(false);setUserPanelState(false);return;}
       const {data:profile,error}=await supabaseClient.from('profiles').select('role,approval_status,full_name').eq('id',session.user.id).maybeSingle();
-      if(error||!profile||profile.role!=='admin'||profile.approval_status!=='approved'){
+      if(error||!profile||profile.approval_status!=='approved'){
         await supabaseClient.auth.signOut();
-        activeAdminUser=null;setAdminPanelState(false);
-        document.getElementById('adminAuthMessage').textContent='Akun tidak memiliki hak admin yang disetujui.';
+        activeAdminUser=null;activeUser=null;setAdminPanelState(false);setUserPanelState(false);
+        document.getElementById('adminAuthMessage').textContent='Akun belum disetujui atau profil tidak ditemukan.';
         return;
       }
-      activeAdminUser=session.user;
-      setAdminPanelState(true);
-      document.getElementById('adminSessionLabel').textContent='Admin aktif: '+(profile.full_name||session.user.email||'Admin');
-      document.getElementById('adminAuthMessage').textContent='Sesi admin terverifikasi.';
-      await loadAdminLogs();
+      if(profile.role==='admin'){
+        activeAdminUser=session.user;activeUser=null;setUserPanelState(false);setAdminPanelState(true);
+        document.getElementById('adminSessionLabel').textContent='Admin aktif: '+(profile.full_name||session.user.email||'Admin');
+        document.getElementById('adminAuthMessage').textContent='Sesi admin terverifikasi.';
+        await loadAdminLogs();await loadAdminProfiles();
+      }else{
+        activeUser=session.user;activeAdminUser=null;setAdminPanelState(false);setUserPanelState(true);
+        document.getElementById('userSessionLabel').textContent='Akun aktif: '+(profile.full_name||session.user.email)+' • '+profile.role;
+      }
     }
     document.getElementById('adminLoginForm').addEventListener('submit',async event=>{
       event.preventDefault();
@@ -1064,23 +1102,108 @@ footer{color:#8191a4!important}
         if(profileError)throw profileError;
         if(!profile||profile.role!=='admin'||profile.approval_status!=='approved'){
           await supabaseClient.auth.signOut();
-          throw new Error('Akun berhasil masuk, tetapi belum memiliki peran admin yang disetujui.');
+          throw new Error('Akun ini belum memiliki peran admin yang disetujui. Untuk akun pengguna, gunakan Login Pengguna.');
         }
-        activeAdminUser=data.user;
+        activeAdminUser=data.user;activeUser=null;setUserPanelState(false);
         setAdminPanelState(true);
         document.getElementById('adminSessionLabel').textContent='Admin aktif: '+(profile.full_name||data.user.email||'Admin');
         msg.textContent='Login admin berhasil.';
         document.getElementById('adminPassword').value='';
-        await loadAdminLogs();
+        await loadAdminLogs();await loadAdminProfiles();
       }catch(error){
         msg.textContent='Login admin gagal: '+(error.message||'Periksa email, kata sandi, dan status akun.');
       }finally{
         button.disabled=false;button.textContent='Masuk sebagai Admin';
       }
     });
+    document.getElementById('signupForm').addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=document.getElementById('signupButton'),msg=document.getElementById('signupMessage');
+      const fullName=document.getElementById('signupName').value.trim();
+      const email=document.getElementById('signupEmail').value.trim();
+      const password=document.getElementById('signupPassword').value;
+      const confirmPassword=document.getElementById('signupPasswordConfirm').value;
+      if(fullName.length<2){msg.textContent='Nama lengkap minimal 2 karakter.';return;}
+      if(password.length<8){msg.textContent='Kata sandi minimal 8 karakter.';return;}
+      if(password!==confirmPassword){msg.textContent='Konfirmasi kata sandi tidak sama.';return;}
+      button.disabled=true;button.textContent='Mendaftarkan...';msg.textContent='Membuat akun...';
+      try{
+        const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{full_name:fullName}}});
+        if(error)throw error;
+        if(data.session)await supabaseClient.auth.signOut();
+        document.getElementById('signupForm').reset();
+        msg.textContent='Pendaftaran berhasil dikirim. Periksa email untuk konfirmasi, lalu tunggu persetujuan admin sebelum login.';
+      }catch(error){msg.textContent='Pendaftaran gagal: '+(error.message||'Periksa kembali data dan email.');}
+      finally{button.disabled=false;button.textContent='Buat Akun';}
+    });
+    document.getElementById('userLoginForm').addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=document.getElementById('userLoginButton'),msg=document.getElementById('userLoginMessage');
+      button.disabled=true;button.textContent='Memeriksa...';msg.textContent='Memeriksa akun dan persetujuan...';
+      try{
+        const email=document.getElementById('userLoginEmail').value.trim();
+        const password=document.getElementById('userLoginPassword').value;
+        const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+        if(error)throw error;
+        const {data:profile,error:profileError}=await supabaseClient.from('profiles').select('role,approval_status,full_name').eq('id',data.user.id).maybeSingle();
+        if(profileError)throw profileError;
+        if(!profile||profile.approval_status!=='approved'){
+          await supabaseClient.auth.signOut();
+          throw new Error('Akun masih menunggu persetujuan admin atau belum terdaftar dengan benar.');
+        }
+        if(profile.role==='admin'){
+          activeAdminUser=data.user;activeUser=null;setUserPanelState(false);setAdminPanelState(true);
+          document.getElementById('adminSessionLabel').textContent='Admin aktif: '+(profile.full_name||data.user.email||'Admin');
+          await loadAdminLogs();await loadAdminProfiles();
+          msg.textContent='Login admin berhasil.';
+        }else{
+          activeUser=data.user;activeAdminUser=null;setAdminPanelState(false);setUserPanelState(true);
+          document.getElementById('userSessionLabel').textContent='Akun aktif: '+(profile.full_name||data.user.email)+' • '+profile.role;
+          msg.textContent='Login berhasil. Hak akses akun: '+profile.role+'.';
+        }
+        document.getElementById('userLoginPassword').value='';
+      }catch(error){msg.textContent='Login gagal: '+(error.message||'Periksa email dan kata sandi.');}
+      finally{button.disabled=false;button.textContent='Masuk sebagai Pengguna';}
+    });
+    async function userSignOut(){
+      await supabaseClient.auth.signOut();activeUser=null;activeAdminUser=null;
+      setUserPanelState(false);setAdminPanelState(false);
+      document.getElementById('userLoginMessage').textContent='Anda telah keluar dari akun.';
+    }
+    async function loadAdminProfiles(){
+      if(!activeAdminUser)return;
+      const body=document.getElementById('adminProfileBody'),msg=document.getElementById('profileAdminMessage');
+      msg.textContent='Memuat daftar akun...';
+      const {data,error}=await supabaseClient.from('profiles').select('id,email,full_name,role,approval_status,created_at').order('created_at',{ascending:false}).limit(100);
+      if(error){msg.textContent='Gagal memuat akun: '+error.message;return;}
+      msg.textContent='Menampilkan '+data.length+' akun terbaru (maksimal 100).';
+      body.innerHTML=data.length?data.map(p=>{
+        const role=['observer','officer'].includes(p.role)?p.role:'observer';
+        const status=p.approval_status||'pending';
+        const actions=status==='approved'?'<span class="text-emerald-700 font-semibold">Disetujui</span>':'<button type="button" data-approve-profile="'+escapeHtml(p.id)+'" class="rounded border border-emerald-300 bg-emerald-50 px-2 py-1 font-semibold text-emerald-800">Setujui</button>';
+        const reject=status==='rejected'?'':' <button type="button" data-reject-profile="'+escapeHtml(p.id)+'" class="rounded border border-rose-300 bg-rose-50 px-2 py-1 font-semibold text-rose-800">Tolak</button>';
+        return '<tr class="border-b border-slate-200"><td class="p-2">'+escapeHtml(p.full_name||'-')+'<div class="text-slate-500">'+escapeHtml(p.email||'-')+'</div></td><td class="p-2"><select id="profile-role-'+escapeHtml(p.id)+'" class="rounded border border-slate-300 p-1"><option value="observer" '+(role==='observer'?'selected':'')+'>Pengamat</option><option value="officer" '+(role==='officer'?'selected':'')+'>Petugas</option></select></td><td class="p-2">'+escapeHtml(status)+'</td><td class="p-2"><div class="flex flex-wrap gap-1">'+actions+reject+'</div></td></tr>';
+      }).join(''):'<tr><td colspan="4" class="p-3 text-slate-500">Belum ada akun terdaftar.</td></tr>';
+    }
+    document.getElementById('adminProfileBody').addEventListener('click',async event=>{
+      const approve=event.target.closest('button[data-approve-profile]');
+      const reject=event.target.closest('button[data-reject-profile]');
+      if(approve)await updateProfileApproval(approve.dataset.approveProfile,'approved');
+      if(reject)await updateProfileApproval(reject.dataset.rejectProfile,'rejected');
+    });
+    async function updateProfileApproval(id,status){
+      if(!activeAdminUser)return;
+      const roleSelect=document.getElementById('profile-role-'+id);
+      const role=roleSelect?roleSelect.value:'observer';
+      if(status==='approved'&&!['observer','officer'].includes(role)){alert('Role tidak valid.');return;}
+      if(!window.confirm(status==='approved'?'Setujui akun ini sebagai '+(role==='officer'?'Petugas':'Pengamat')+'?':'Tolak pendaftaran akun ini?'))return;
+      const {error}=await supabaseClient.from('profiles').update({approval_status:status,role:status==='approved'?role:'observer'}).eq('id',id);
+      if(error){alert('Gagal memperbarui akun: '+error.message);return;}
+      await loadAdminProfiles();
+    }
     async function adminSignOut(){
       await supabaseClient.auth.signOut();
-      activeAdminUser=null;setAdminPanelState(false);
+      activeAdminUser=null;activeUser=null;setAdminPanelState(false);setUserPanelState(false);
       document.getElementById('adminAuthMessage').textContent='Anda telah keluar dari sesi admin.';
       document.getElementById('adminLogBody').innerHTML='<tr><td colspan="7" class="p-3 text-slate-500">Masuk sebagai admin untuk melihat pengelolaan riwayat.</td></tr>';
     }
