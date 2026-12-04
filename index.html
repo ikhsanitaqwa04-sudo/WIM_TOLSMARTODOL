@@ -240,10 +240,10 @@ footer{color:#8191a4!important}
     </div>
   </header>
 
-  <div class="site-nav"><div class="nav-brand">TOLSMART <span style="color:#2685c7">•</span> ODOL</div><nav aria-label="Navigasi utama"><a href="#beranda">Beranda</a><a href="#dashboard">Dashboard</a><a href="#notifikasi">Notifikasi</a><a href="#kamera">Kamera CCTV</a><a href="#area-wim">Area Sensor</a><a href="#konsep">Konsep PKL</a><a href="#simulator">Simulasi WIM</a><a href="#data">Data Kendaraan</a><a href="#verifikasi">Verifikasi</a></nav><span class="nav-status">● PROTOTIPE SIMULASI</span></div>
+  <div class="site-nav"><div class="nav-brand">TOLSMART <span style="color:#2685c7">•</span> ODOL</div><nav aria-label="Navigasi utama"><a href="#beranda">Beranda</a><a href="#dashboard">Dashboard</a><a href="#notifikasi">Notifikasi</a><a href="#kamera">Kamera CCTV</a><a href="#area-wim">Area Sensor</a><a href="#konsep">Konsep PKL</a><a href="#simulator">Simulasi WIM</a><a href="#data">Data Kendaraan</a><a href="#verifikasi">Verifikasi</a></nav><button id="openAuthModal" type="button" class="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700">Masuk / Daftar</button><span class="nav-status">● PROTOTIPE SIMULASI</span></div>
   <main class="max-w-7xl mx-auto p-6 space-y-6">
-<section id="publicAuthCard" class="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm text-slate-800">
- <div class="text-center mb-4"><h2 class="text-xl font-bold tracking-wide text-slate-900">TOLSMART-ODOL</h2><p class="mt-1 text-xs text-slate-500">Sistem Deteksi dan Verifikasi Kendaraan ODOL</p></div>
+<div id="publicAuthOverlay" class="hidden fixed inset-0 z-[100] items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"><section id="publicAuthCard" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-2xl text-slate-800">
+ <button id="closeAuthModal" type="button" aria-label="Tutup" class="absolute right-4 top-3 rounded-full px-3 py-1 text-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700">×</button><div class="text-center mb-5 pr-6"><h2 id="authModalTitle" class="text-xl font-bold tracking-wide text-slate-900">TOLSMART-ODOL</h2><p class="mt-1 text-xs text-slate-500">Masuk untuk mengakses fitur pengguna</p></div>
  <h3 class="text-sm font-bold text-slate-800 mb-2">Masuk ke Akun</h3>
  <form id="userLoginForm" class="space-y-2">
   <label class="block text-xs text-slate-600">Email<input id="userLoginEmail" type="email" required autocomplete="username" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-800" placeholder="Masukkan email kamu"/></label>
@@ -259,7 +259,7 @@ footer{color:#8191a4!important}
   <label class="block text-xs text-slate-600">Password<input id="signupPassword" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-800" placeholder="Minimal 8 karakter"/></label>
   <label class="block text-xs text-slate-600">Ulangi Password<input id="signupPasswordConfirm" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-800" placeholder="Ulangi password"/></label>
   <button id="signupButton" class="w-full rounded-lg bg-blue-700 px-4 py-3 text-sm font-bold text-white hover:bg-blue-800" type="submit">Buat Akun Baru</button>
-  <p id="signupMessage" class="text-xs text-slate-500" role="status">Akun baru perlu konfirmasi email dan persetujuan admin.</p>
+  <p id="signupMessage" class="text-xs text-slate-500" role="status">Akun baru akan menunggu persetujuan admin sebelum dapat digunakan.</p>
   <p class="text-center text-xs text-slate-600">Sudah punya akun? <button id="showLoginButton" type="button" class="font-semibold text-blue-700 hover:underline">Masuk</button></p>
  </form>
  <div class="my-4 border-t border-slate-200"></div>
@@ -1123,6 +1123,21 @@ footer{color:#8191a4!important}
         button.disabled=false;button.textContent='Masuk sebagai Admin';
       }
     });
+    const authOverlay=document.getElementById('publicAuthOverlay');
+    function openAuthModal(){
+      authOverlay.classList.remove('hidden');
+      authOverlay.classList.add('flex');
+      document.body.classList.add('overflow-hidden');
+    }
+    function closeAuthModal(){
+      authOverlay.classList.add('hidden');
+      authOverlay.classList.remove('flex');
+      document.body.classList.remove('overflow-hidden');
+    }
+    document.getElementById('openAuthModal').addEventListener('click',openAuthModal);
+    document.getElementById('closeAuthModal').addEventListener('click',closeAuthModal);
+    authOverlay.addEventListener('click',event=>{if(event.target===authOverlay)closeAuthModal();});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!authOverlay.classList.contains('hidden'))closeAuthModal();});
     document.getElementById('showSignupButton').addEventListener('click',()=>{
       document.getElementById('userLoginForm').classList.add('hidden');
       document.getElementById('signupPrompt').classList.add('hidden');
@@ -1149,7 +1164,7 @@ footer{color:#8191a4!important}
         if(error)throw error;
         if(data.session)await supabaseClient.auth.signOut();
         document.getElementById('signupForm').reset();
-        msg.textContent='Pendaftaran berhasil dikirim. Periksa email untuk konfirmasi, lalu tunggu persetujuan admin sebelum login.';
+        msg.textContent='Pendaftaran berhasil. Akun menunggu persetujuan admin sebelum dapat digunakan.';
       }catch(error){msg.textContent='Pendaftaran gagal: '+(error.message||'Periksa kembali data dan email.');}
       finally{button.disabled=false;button.textContent='Buat Akun';}
     });
