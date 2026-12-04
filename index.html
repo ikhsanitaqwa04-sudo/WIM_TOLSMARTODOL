@@ -530,15 +530,16 @@ footer{color:#8191a4!important}
      <button id="adminLoginButton" type="submit" class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-bold text-white">Masuk sebagai Admin</button>
      <p id="adminAuthMessage" class="md:col-span-3 text-xs text-slate-500" role="status">Masuk menggunakan akun admin yang telah disetujui.</p>
     </form>
-    <div class="mt-4 grid md:grid-cols-2 gap-3">
-     <form id="userLoginForm" class="rounded-lg border border-slate-200 p-3 space-y-2">
-      <h4 class="text-sm font-bold text-slate-800">Login Pengguna</h4>
+    <div class="mt-4 max-w-md rounded-lg border border-slate-200 bg-white p-3 space-y-2">
+     <h4 class="text-sm font-bold text-slate-800">Akses Pengguna</h4>
+     <form id="userLoginForm" class="space-y-2">
       <input id="userLoginEmail" type="email" required autocomplete="username" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Email akun"/>
       <input id="userLoginPassword" type="password" required autocomplete="current-password" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Kata sandi"/>
-      <button id="userLoginButton" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white" type="submit">Masuk sebagai Pengguna</button>
+      <button id="userLoginButton" class="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white" type="submit">Masuk</button>
       <p id="userLoginMessage" class="text-xs text-slate-500" role="status"></p>
      </form>
-     <form id="signupForm" class="rounded-lg border border-slate-200 p-3 space-y-2">
+     <p id="signupPrompt" class="text-xs text-slate-600">Belum punya akun? <button id="showSignupButton" type="button" class="font-semibold text-blue-700 underline">Buat Akun Baru</button></p>
+     <form id="signupForm" class="hidden space-y-2">
       <h4 class="text-sm font-bold text-slate-800">Daftar Akun Baru</h4>
       <input id="signupName" type="text" required maxlength="100" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Nama lengkap"/>
       <input id="signupEmail" type="email" required autocomplete="email" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Alamat email"/>
@@ -546,6 +547,7 @@ footer{color:#8191a4!important}
       <input id="signupPasswordConfirm" type="password" required minlength="8" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 p-2 text-xs" placeholder="Ulangi kata sandi"/>
       <button id="signupButton" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white" type="submit">Buat Akun</button>
       <p id="signupMessage" class="text-xs text-slate-500" role="status">Akun baru akan menunggu konfirmasi email dan persetujuan admin.</p>
+      <p class="text-xs text-slate-600">Sudah punya akun? <button id="showLoginButton" type="button" class="font-semibold text-blue-700 underline">Masuk</button></p>
      </form>
     </div>
     <div id="userSessionPanel" class="hidden mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
@@ -1115,6 +1117,16 @@ footer{color:#8191a4!important}
       }finally{
         button.disabled=false;button.textContent='Masuk sebagai Admin';
       }
+    });
+    document.getElementById('showSignupButton').addEventListener('click',()=>{
+      document.getElementById('userLoginForm').classList.add('hidden');
+      document.getElementById('signupPrompt').classList.add('hidden');
+      document.getElementById('signupForm').classList.remove('hidden');
+    });
+    document.getElementById('showLoginButton').addEventListener('click',()=>{
+      document.getElementById('signupForm').classList.add('hidden');
+      document.getElementById('userLoginForm').classList.remove('hidden');
+      document.getElementById('signupPrompt').classList.remove('hidden');
     });
     document.getElementById('signupForm').addEventListener('submit',async event=>{
       event.preventDefault();
