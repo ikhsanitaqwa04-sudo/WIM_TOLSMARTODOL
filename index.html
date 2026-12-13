@@ -831,89 +831,17 @@ footer{color:#8191a4!important}
       try{if(!window.tf||!window.cocoSsd)throw new Error("Pustaka AI belum termuat. Periksa koneksi internet.");await tf.ready();vehicleAiModel=await cocoSsd.load({base:"lite_mobilenet_v2"});return vehicleAiModel;}
       finally{vehicleAiLoading=false;}
     }
-    
-function updateAiDecision(slot, found) {
-  if (!window.vehicleAiCameraResults) {
-    window.vehicleAiCameraResults = {
-      Top: null,
-      Side: null
-    };
-  }
-
-  if (found.length > 0) {
-    window.vehicleAiCameraResults[slot] = {
-      objects: found.map(p => ({
-        class: p.class,
-        score: p.score
-      })),
-      time: new Date().toLocaleTimeString("id-ID")
-    };
-  }
-
-  const v = simSelected();
-  const m = simMetrics(v);
-  const dims = ["Panjang", "Lebar", "Tinggi"].filter((x, i) => m.dims[i]);
-  const flag = m.over > 0 || dims.length > 0;
-
-  const cameraNames = {
-    Top: "CAMERA 01 · TOP VIEW",
-    Side: "CAMERA 02 · SIDE VIEW"
-  };
-
-  const cameraResults = ["Top", "Side"].map(key => {
-    const result = window.vehicleAiCameraResults[key];
-
-    const objects = result
-      ? result.objects.map(p =>
-          p.class.toUpperCase() + " · " +
-          Math.round(p.score * 100) + "%"
-        ).join(", ")
-      : "Belum ada hasil deteksi.";
-
-    return "<div class='mt-2 p-2 rounded bg-slate-50'>" +
-      "<b>" + cameraNames[key] + "</b>" +
-      "<div>" + objects + "</div>" +
-      (result
-        ? "<div class='text-slate-500'>Deteksi terakhir: " + result.time + "</div>"
-        : "") +
-      "</div>";
-  }).join("");
-
-  const panel = document.getElementById("aiDecisionPanel");
-
-  if (panel) {
-    panel.innerHTML =
-      "<b class='" +
-      (flag ? "text-amber-700" : "text-emerald-700") +
-      "'>" +
-      (flag
-        ? "DIREKOMENDASIKAN PEMERIKSAAN LANJUTAN"
-        : "BELUM ADA INDIKASI DARI DATA SENSOR") +
-      "</b>" +
-      cameraResults +
-      "<div class='text-xs text-slate-600 mt-3'>" +
-      "<div>Kendaraan dataset: " + v.ID_Kendaraan +
-      " · " + v.Jenis_Kendaraan + "</div>" +
-      "<div>WIM: " + v.Berat_WIM_Ton.toFixed(1) +
-      " ton / JBI " + v.JBI_Ton.toFixed(1) + " ton.</div>" +
-      "<div>Dimensi: " + v.Panjang_m + " × " +
-      v.Lebar_m + " × " + v.Tinggi_m + " m.</div>" +
-      "<div>Indikasi: " +
-      (m.over > 0 ? "berat di atas JBI; " : "") +
-      (dims.length
-        ? "dimensi melebihi acuan " + dims.join(", ")
-        : "dimensi dalam acuan") +
-      ".</div></div>" +
-      "<div class='text-xs text-slate-500 mt-2'>" +
-      "Hasil kamera merupakan deteksi visual COCO-SSD. " +
-      "Data berat dan dimensi berasal dari dataset simulasi, " +
-      "bukan pengukuran langsung video. Confidence bukan bukti " +
-      "pelanggaran. Keputusan akhir tetap dilakukan petugas.</div>";
-  }
+    function updateAiDecision(slot,found){
+      const v=simSelected(),m=simMetrics(v),dims=["Panjang","Lebar","Tinggi"].filter((x,i)=>m.dims[i]),flag=m.over>0||dims.length>0;
+      const classes=found.map(x=>x.class).filter((x,i,a)=>a.indexOf(x)===i).join(", ")||"belum terdeteksi";
+      const lines=["Kendaraan dataset: "+v.ID_Kendaraan+" · "+v.Jenis_Kendaraan,"AI kamera "+slot+": "+found.length+" objek terdeteksi ("+classes+").","WIM: "+v.Berat_WIM_Ton.toFixed(1)+" ton / JBI "+v.JBI_Ton.toFixed(1)+" ton.","Dimensi: "+v.Panjang_m+" × "+v.Lebar_m+" × "+v.Tinggi_m+" m.","Indikasi: "+(m.over>0?"berat di atas JBI; ":"")+(dims.length?"dimensi melebihi acuan "+dims.join(", "):"dimensi dalam acuan")+"."]; 
+      const panel=document.getElementById("aiDecisionPanel");
+      if(panel)panel.innerHTML="<b class='"+(flag?"text-amber-700":"text-emerald-700")+"'>"+(flag?"DIREKOMENDASIKAN PEMERIKSAAN LANJUTAN":"BELUM ADA INDIKASI DARI DATA SENSOR")+"</b><div class='text-xs text-slate-600 mt-2'>"+lines.map(x=>"<div>"+x+"</div>").join("")+"</div><div class='text-xs text-slate-500 mt-2'>Data sensor pada panel ini berasal dari dataset simulasi kendaraan terpilih, bukan pengukuran langsung dari video. Keputusan akhir tetap oleh petugas.</div>";
+    }
     function drawVehicleAi(slot,preds){
       const video=document.getElementById("video"+slot),canvas=document.getElementById("aiCanvas"+slot);if(!video.videoWidth||!video.videoHeight)return;
       canvas.width=video.videoWidth;canvas.height=video.videoHeight;const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);
-      const found=preds.filter(p=>vehicleAiClasses.has(p.class)&&p.score>=0.20);
+      const found=preds.filter(p=>vehicleAiClasses.has(p.class)&&p.score>=0.45);
       found.forEach(p=>{const [x,y,w,h]=p.bbox,label=p.class.toUpperCase()+" "+Math.round(p.score*100)+"%";ctx.lineWidth=Math.max(2,canvas.width/500);ctx.strokeStyle="#00e5a8";ctx.strokeRect(x,y,w,h);ctx.font="bold "+Math.max(13,canvas.width/70)+"px Arial";const lh=Math.max(22,canvas.width/45),tw=ctx.measureText(label).width;ctx.fillStyle="rgba(0,20,35,.85)";ctx.fillRect(x,Math.max(0,y-lh),tw+12,lh);ctx.fillStyle="#fff";ctx.fillText(label,x+6,Math.max(15,y-6));});
       document.getElementById("aiStatus"+slot).textContent="AI AKTIF · "+found.length+" objek kendaraan pada frame ini · COCO-SSD";updateAiDecision(slot,found);
     }
