@@ -279,7 +279,7 @@ footer{color:#8191a4!important}
 
 
 <section id="kamera" class="space-y-4">
- <div><h2 class="section-title">Pemantauan kamera dua sudut pandang</h2><p class="section-note">Dua kanal video disiapkan untuk integrasi kamera di lokasi tol. Pilih video rekaman, URL HLS resmi, atau aktifkan kamera perangkat melalui tombol Gunakan Kamera Perangkat. Tampilan live hanya pratinjau kamera; identifikasi kendaraan/ANPR dan pembacaan berat WIM belum dijalankan oleh AI pada prototipe ini. CCTV tol langsung memerlukan izin pengelola dan server penghubung.</p></div>
+ <div><h2 class="section-title">Pemantauan kamera dua sudut pandang</h2><p class="section-note">Dua kanal video disiapkan untuk integrasi kamera. Video bawaan repositori menggunakan overlay sensor simulasi; video kendaraan asli dapat diunggah, dihubungkan melalui URL HLS, atau dipratinjau dari kamera perangkat. COCO-SSD menganalisis kelas objek visual pada frame video, bukan membaca pelat nomor, mengukur berat WIM, atau menetapkan pelanggaran ODOL. CCTV tol langsung memerlukan izin pengelola dan server penghubung.</p></div>
  <div class="camera-grid">
   <article class="camera-card">
    <div class="flex justify-between items-center gap-2 mb-3"><div><div class="text-xs font-extrabold text-sky-700">CAMERA 01</div><h3 class="font-extrabold text-slate-800">Kamera tampak atas (Top View)</h3></div><span class="text-xs rounded-full px-3 py-1 bg-slate-100 text-slate-600"><span class="camera-live-dot" id="dotTop"></span><span id="stateTop">Belum terhubung</span></span></div>
@@ -979,6 +979,7 @@ footer{color:#8191a4!important}
       if(cameraPlayers[slot]){try{cameraPlayers[slot].destroy();}catch(e){} cameraPlayers[slot]=null;}
       if(video.srcObject){video.srcObject.getTracks().forEach(track=>track.stop());video.srcObject=null;}
       video.pause();video.removeAttribute('src');video.load();
+      delete video.dataset.cameraMode;
       if(video.dataset.objectUrl){URL.revokeObjectURL(video.dataset.objectUrl);delete video.dataset.objectUrl;}
     }
     function startDeviceCamera(slot){
